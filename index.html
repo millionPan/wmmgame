@@ -532,23 +532,23 @@ function drawWordMenu(c){
 }
 function drawWordGame(c){
  if(S.scene!=='play')return;
- if(WORD_GAME.feedback){c.save();c.fillStyle='rgba(32,63,26,.90)';rr(c,835,136,415,40,9);c.fill();c.fillStyle='#fff';c.textAlign='center';c.font='bold 16px sans-serif';c.fillText(WORD_GAME.feedback,1042,156);c.restore();return;}
+ if(WORD_GAME.feedback){c.save();c.fillStyle='rgba(32,63,26,.90)';rr(c,786,136,460,40,9);c.fill();c.fillStyle='#fff';c.textAlign='center';c.font='bold 16px sans-serif';c.fillText(WORD_GAME.feedback,1016,156);c.restore();return;}
  var q=WORD_GAME.current;if(!q)return;
- c.save(); c.fillStyle='rgba(42,54,27,.95)';rr(c,832,132,430,133,12);c.fill();c.strokeStyle='#d8c48b';c.lineWidth=2;c.stroke();
- c.textAlign='left';c.fillStyle='#fff1bf';c.font='bold 17px sans-serif';c.fillText((q.type===1?'听音选中文':q.type===2?'补全单词':'单词挑战')+' · 战斗已暂停',849,151);
- c.fillStyle='#fff';c.font='bold 27px sans-serif';c.fillText(q.type===1?(q.audioUnavailable?'语音不可用，请跳过':'▶ 点击这里听单词'):q.type===2?(q.display+'  '+q.target[1]):q.display,849,181);
- c.textAlign='right';c.fillStyle='#e4dbbd';c.font='14px sans-serif';c.fillText('跳过 ×',1243,151);
- q.options.forEach(function(o,i){var x=845+i*135; c.fillStyle='#f6edce';rr(c,x,204,127,43,7);c.fill();c.fillStyle='#403821';c.textAlign='center';c.font='bold 17px sans-serif';c.fillText(o[1],x+63,225);});
+ c.save(); c.fillStyle='rgba(42,54,27,.95)';rr(c,752,132,510,254,12);c.fill();c.strokeStyle='#d8c48b';c.lineWidth=2;c.stroke();
+ c.textAlign='left';c.fillStyle='#fff1bf';c.font='bold 17px sans-serif';c.fillText((q.type===1?'听音选中文':q.type===2?'补全单词':'单词挑战')+' · 战斗已暂停',769,151);
+ c.fillStyle='#fff';c.font='bold 27px sans-serif';c.fillText(q.type===1?(q.audioUnavailable?'语音不可用，请跳过':'▶ 点击这里听单词'):q.type===2?(q.display+'  '+q.target[1]):q.display,769,181);
+ c.textAlign='right';c.fillStyle='#e4dbbd';c.font='14px sans-serif';c.fillText('跳过 ×',1245,151);
+ q.options.forEach(function(o,i){var x=772,y=212+i*56; c.fillStyle='#f6edce';rr(c,x,y,470,43,7);c.fill();c.fillStyle='#403821';c.textAlign='center';c.font='bold 17px sans-serif';c.fillText(o[1],x+235,y+22);});
  c.restore();
 }
 function hitWordGame(p){
  var q=WORD_GAME.current;if(!q)return false;
- if(q.type===1&&p.x>=840&&p.x<=1175&&p.y>=163&&p.y<=202){try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new window.SpeechSynthesisUtterance(q.target[0]);u.lang='en-US';window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}else{q.audioUnavailable=true;}}catch(e){}return true;}
- if(p.x>=1190&&p.x<=1260&&p.y>=132&&p.y<=170){WORD_GAME.current=null;WORD_GAME.next=S.t+14;return true;}
- if(p.x>=832&&p.x<=1262&&p.y>=132&&p.y<=265){
-  for(var i=0;i<3;i++){var x=845+i*135;if(p.x>=x&&p.x<=x+127&&p.y>=204&&p.y<=247){
-   var correct=q.options[i][0]===q.answer;WORD_GAME.attempted++;if(correct){WORD_GAME.correct++;S.sun+=25;}
-   WORD_GAME.feedback=correct?'答对了！ +25 阳光':('正确答案：'+q.target[0]+' = '+q.target[1]);
+ if(q.type===1&&p.x>=778&&p.x<=1112&&p.y>=163&&p.y<=202){try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new window.SpeechSynthesisUtterance(q.target[0]);u.lang='en-US';window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}else{q.audioUnavailable=true;}}catch(e){}return true;}
+ if(p.x>=1190&&p.x<=1260&&p.y>=132&&p.y<=170){S.sun-=75;WORD_GAME.feedback='已跳过 · -75 阳光';WORD_GAME.feedbackUntil=S.t+3.5;WORD_GAME.current=null;WORD_GAME.next=S.t+18;return true;}
+ if(p.x>=752&&p.x<=1262&&p.y>=132&&p.y<=386){
+  for(var i=0;i<3;i++){var x=772,y=212+i*56;if(p.x>=x&&p.x<=x+470&&p.y>=y&&p.y<=y+43){
+   var correct=q.options[i][0]===q.answer;WORD_GAME.attempted++;if(correct){WORD_GAME.correct++;S.sun+=50;}else{S.sun-=100;}
+   WORD_GAME.feedback=correct?'答对了！ +50 阳光':('正确答案：'+q.target[0]+' = '+q.target[1]+'（-100 阳光）');
    WORD_GAME.feedbackUntil=S.t+3.5;WORD_GAME.current=null;WORD_GAME.next=S.t+18;return true;
   }} return true;
  }return false;
@@ -585,6 +585,7 @@ function waterRow(row){return MODE.water && (row===1||row===3);}
 function plantsIn(col,row){return S.plants.filter(function(p){return !p.dead&&p.col===col&&p.row===row;});}
 function beginSetup(index){MODE.setting=index;MODE.water=MODES[index].water;MODE.endless=MODES[index].endless;MODE.selection=MODE.water?['lingcao','bamboo','stone','plum','lily','tallnut']:['lingcao','bamboo','stone','plum','spike','tallnut'];S.scene='setup';}
 function setupRect(i){return {x:60+(i%8)*145,y:205+Math.floor(i/8)*75,w:132,h:68};}
+function setupBackRect(){return {x:1050,y:640,w:180,h:40};}
 function drawSetup(c){
  drawBackground(c);c.save();c.fillStyle='rgba(20,32,20,.78)';c.fillRect(0,0,W,H);c.textAlign='center';c.fillStyle='#fff4d1';c.font='bold 32px sans-serif';c.fillText(MODES[MODE.setting].name+' · 选择最多 12 张植物卡',W/2,90);c.font='17px sans-serif';c.fillText('点击卡片选择或取消 · 已选 '+MODE.selection.length+'/12'+(MODE.water?' · 水路需睡莲':''),W/2,142);
  c.fillStyle=MODE.study?'#75aa49':'#e8ddbf';rr(c,260,164,180,34,7);c.fill();c.fillStyle=MODE.study?'#fff':'#54442d';c.font='bold 15px sans-serif';c.fillText('英语学习：'+(MODE.study?'开启':'关闭'),350,181);
@@ -592,9 +593,9 @@ function drawSetup(c){
  c.fillStyle=MODE.autoSun?'#75aa49':'#e8ddbf';rr(c,840,164,185,34,7);c.fill();c.fillStyle=MODE.autoSun?'#fff':'#54442d';c.font='bold 15px sans-serif';c.fillText((MODE.autoSun?'✓ ':'')+'自动收集阳光',932,181);
  ALL_CARDS.forEach(function(key,i){var r=setupRect(i),sel=MODE.selection.indexOf(key)>=0;c.fillStyle=sel?'#dbefae':'#f2e5be';rr(c,r.x,r.y,r.w,r.h,10);c.fill();c.strokeStyle=sel?'#74c353':'#927b53';c.lineWidth=sel?5:2;c.stroke();drawSprite(c,key,r.x+r.w/2,r.y+41,38);c.font='bold 16px sans-serif';c.fillStyle='#3b3421';c.fillText(PLANTS[key].name+' · '+PLANTS[key].cost,r.x+r.w/2,r.y+56,r.w-6);if(sel){c.fillStyle='#397527';c.fillText('✓',r.x+18,r.y+19);}});
  var over=ALL_CARDS.find(function(key,i){var r=setupRect(i),m=S.setupMouse;return m&&m.x>=r.x&&m.x<=r.x+r.w&&m.y>=r.y&&m.y<=r.y+r.h;});c.fillStyle='#fff5d5';c.font='15px sans-serif';c.fillText(over&&PLANTS[over].desc?PLANTS[over].desc:'将鼠标移到新植物上查看技能；先取消已选卡再添加',640,518);
- c.fillStyle='#668f36';rr(c,500,545,280,55,12);c.fill();c.fillStyle='#fff';c.font='bold 24px sans-serif';c.fillText('开始战斗',640,572);c.fillStyle='#fff0ca';c.font='16px sans-serif';c.fillText('战斗道具（最多选两种，每种每局一次）',640,604);TOOL_DATA.forEach(function(d,i){var r=toolSetupRect(i),on=MODE.toolSelection.indexOf(d.key)>=0;c.fillStyle=on?'#82b452':'#dfd5bc';rr(c,r.x,r.y,r.w,r.h,6);c.fill();c.fillStyle=on?'#fff':'#504430';c.font='bold 14px sans-serif';c.fillText((on?'✓ ':'')+d.name,r.x+r.w/2,r.y+16);});c.fillStyle='#fff0ca';c.font='14px sans-serif';c.fillText('水上模式须带睡莲 · M 返回 · 道具依次为 +100 阳光、全场减速、全场回复200',640,665);c.restore();
+ c.fillStyle='#668f36';rr(c,500,545,280,55,12);c.fill();c.fillStyle='#fff';c.font='bold 24px sans-serif';c.fillText('开始战斗',640,572);c.fillStyle='#fff0ca';c.font='16px sans-serif';c.fillText('战斗道具（最多选两种，每种每局一次）',640,604);TOOL_DATA.forEach(function(d,i){var r=toolSetupRect(i),on=MODE.toolSelection.indexOf(d.key)>=0;c.fillStyle=on?'#82b452':'#dfd5bc';rr(c,r.x,r.y,r.w,r.h,6);c.fill();c.fillStyle=on?'#fff':'#504430';c.font='bold 14px sans-serif';c.fillText((on?'✓ ':'')+d.name,r.x+r.w/2,r.y+16);});c.fillStyle='#fff0ca';c.font='14px sans-serif';c.fillText('水上模式须带睡莲 · 道具依次为 +100 阳光、全场减速、全场回复200',640,665);var br=setupBackRect();c.fillStyle='#e2cd9d';rr(c,br.x,br.y,br.w,br.h,8);c.fill();c.strokeStyle='#584224';c.lineWidth=2.2;c.stroke();c.fillStyle='#3d2c15';c.font='bold 18px sans-serif';c.fillText('返回目录',br.x+br.w/2,br.y+br.h/2+1);c.restore();
 }
-function setupClick(p){for(var ti=0;ti<TOOL_DATA.length;ti++){var tr=toolSetupRect(ti),tk=TOOL_DATA[ti].key;if(p.x>=tr.x&&p.x<=tr.x+tr.w&&p.y>=tr.y&&p.y<=tr.y+tr.h){var tx=MODE.toolSelection.indexOf(tk);if(tx>=0)MODE.toolSelection.splice(tx,1);else if(MODE.toolSelection.length<2)MODE.toolSelection.push(tk);return;}}if(p.x>=260&&p.x<=440&&p.y>=164&&p.y<=198){MODE.study=!MODE.study;return;}if(p.x>=840&&p.x<=1025&&p.y>=164&&p.y<=198){MODE.autoSun=!MODE.autoSun;return;}for(var li=0;li<3;li++){var lx=460+li*122;if(p.x>=lx&&p.x<=lx+112&&p.y>=164&&p.y<=198){if(!MODE.learning[li]||MODE.learning.filter(Boolean).length>1)MODE.learning[li]=!MODE.learning[li];return;}}for(var i=0;i<ALL_CARDS.length;i++){var r=setupRect(i),k=ALL_CARDS[i];if(p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h){var n=MODE.selection.indexOf(k);if(n>=0)MODE.selection.splice(n,1);else if(MODE.selection.length<12)MODE.selection.push(k);return;}}
+function setupClick(p){if(p.x>=1050&&p.x<=1230&&p.y>=640&&p.y<=680){S.scene='menu';return;}for(var ti=0;ti<TOOL_DATA.length;ti++){var tr=toolSetupRect(ti),tk=TOOL_DATA[ti].key;if(p.x>=tr.x&&p.x<=tr.x+tr.w&&p.y>=tr.y&&p.y<=tr.y+tr.h){var tx=MODE.toolSelection.indexOf(tk);if(tx>=0)MODE.toolSelection.splice(tx,1);else if(MODE.toolSelection.length<2)MODE.toolSelection.push(tk);return;}}if(p.x>=260&&p.x<=440&&p.y>=164&&p.y<=198){MODE.study=!MODE.study;return;}if(p.x>=840&&p.x<=1025&&p.y>=164&&p.y<=198){MODE.autoSun=!MODE.autoSun;return;}for(var li=0;li<3;li++){var lx=460+li*122;if(p.x>=lx&&p.x<=lx+112&&p.y>=164&&p.y<=198){if(!MODE.learning[li]||MODE.learning.filter(Boolean).length>1)MODE.learning[li]=!MODE.learning[li];return;}}for(var i=0;i<ALL_CARDS.length;i++){var r=setupRect(i),k=ALL_CARDS[i];if(p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h){var n=MODE.selection.indexOf(k);if(n>=0)MODE.selection.splice(n,1);else if(MODE.selection.length<12)MODE.selection.push(k);return;}}
  if(p.x>=500&&p.x<=780&&p.y>=545&&p.y<=600&&MODE.selection.length>0&&(!MODE.water||MODE.selection.indexOf('lily')>=0)){CARD_ORDER=MODE.selection.slice();resetLevel(0);}}
 function queueEndlessWave(){
  MODE.wave++;
@@ -2044,6 +2045,30 @@ function drawMenu(c){
   drawWordMenu(c);
 }
 
+var RESULT_BTN = {
+  retry: { x:422, y:372, w:200, h:54 },
+  menu:  { x:658, y:372, w:200, h:54 },
+  next:  { x:W/2-115, y:448, w:230, h:54 }
+};
+var PLAY_MENU_BTN = { x:W-142, y:690, w:122, h:36 };
+function inRect(p, r){
+  return !!p && p.x >= r.x && p.x <= r.x+r.w && p.y >= r.y && p.y <= r.y+r.h;
+}
+function drawResultBtn(c, r, label, primary, hovered){
+  c.save();
+  c.fillStyle = 'rgba(28,20,10,.6)';
+  rr(c, r.x-4, r.y-4, r.w+8, r.h+8, 13); c.fill();
+  c.fillStyle = primary ? '#efd27f' : (hovered ? '#f4e8bc' : '#d8c58a');
+  rr(c, r.x, r.y, r.w, r.h, 10); c.fill();
+  c.strokeStyle = hovered ? '#ffd94a' : '#584224';
+  c.lineWidth = hovered ? 4 : 2.6;
+  rr(c, r.x, r.y, r.w, r.h, 10); c.stroke();
+  c.fillStyle = '#4a3018';
+  c.textAlign = 'center';
+  c.font = '700 26px "Songti SC","STSong",serif';
+  c.fillText(label, r.x + r.w/2, r.y + r.h/2 + 1);
+  c.restore();
+}
 function drawResult(c){
   var win = S.scene === 'win';
   c.save();
@@ -2057,14 +2082,13 @@ function drawResult(c){
   c.fillStyle = 'rgba(240,230,204,.8)';
   c.fillText(win ? (LEVELS[S.level].name + ' · 撑过 ' + LEVELS[S.level].waves + ' 波')
                  : '僵尸踏进了院子', W/2, 306);
-  c.font = '500 18px "Songti SC",serif';
-  c.fillStyle = 'rgba(240,230,204,.65)';
-  c.fillText('按 R 重来 · 按 M 回目录', W/2, 400);
-  if(win && S.level < 2 && SAVE.unlocked > S.level+1){
-    c.fillStyle = '#e8c463';
-    c.fillText('按 N 进入下一夜', W/2, 434);
-  }
   c.restore();
+  var hp = S.setupMouse;
+  drawResultBtn(c, RESULT_BTN.retry, '重来', false, inRect(hp, RESULT_BTN.retry));
+  drawResultBtn(c, RESULT_BTN.menu, '回目录', false, inRect(hp, RESULT_BTN.menu));
+  if(win && S.level < 2 && SAVE.unlocked > S.level+1){
+    drawResultBtn(c, RESULT_BTN.next, '进入下一夜', true, inRect(hp, RESULT_BTN.next));
+  }
 }
 
 /* =========================================================================
@@ -2207,7 +2231,14 @@ cv.addEventListener('mousedown', function(ev){
   }
 
   if(S.scene === 'setup'){setupClick(p);return;}
-  if(S.scene === 'win' || S.scene === 'lose' || S.scene === 'pause') return;
+  if(S.scene === 'win' || S.scene === 'lose'){
+    if(inRect(p, RESULT_BTN.retry)){ resetLevel(S.level); return; }
+    if(inRect(p, RESULT_BTN.menu)){ S.scene = 'menu'; return; }
+    if(S.scene === 'win' && S.level < 2 && SAVE.unlocked > S.level+1 && inRect(p, RESULT_BTN.next)){ resetLevel(S.level+1); return; }
+    return;
+  }
+  if(S.scene === 'pause') return;
+  if(S.scene === 'play' && inRect(p, PLAY_MENU_BTN)){ S.scene = 'menu'; return; }
   if(WORD_GAME.current){ hitWordGame(p); return; }
   for(var toolIndex=0;toolIndex<MODE.toolSelection.length;toolIndex++){var toolX=440+toolIndex*205;if(p.x>=toolX&&p.x<=toolX+190&&p.y>=665&&p.y<=696){useBattleTool(MODE.toolSelection[toolIndex]);return;}}
 
@@ -2262,8 +2293,8 @@ cv.addEventListener('mousedown', function(ev){
 window.addEventListener('keydown', function(ev){
   var k = ev.key;
   if(S.scene === 'menu') return;
-  if(S.scene === 'setup'){if(k==='m'||k==='M')S.scene='menu';return;}
-  if(WORD_GAME.current && S.scene === 'play' && k !== 'm' && k !== 'M'){
+  if(S.scene === 'setup') return;
+  if(WORD_GAME.current && S.scene === 'play'){
     if(k === 'Escape'){ WORD_GAME.current=null; WORD_GAME.next=S.t+14; }
     if(k === ' ') ev.preventDefault();
     return;
@@ -2275,16 +2306,7 @@ window.addEventListener('keydown', function(ev){
     else if(S.scene === 'pause') S.scene = 'play';
     return;
   }
-  if(k === 'r' || k === 'R'){
-    if(S.scene === 'win' || S.scene === 'lose') resetLevel(S.level);
-    return;
-  }
-  if(k === 'm' || k === 'M'){
-    S.scene = 'menu'; return;
-  }
-  if((k === 'n' || k === 'N') && S.scene === 'win' && S.level < 2){
-    resetLevel(S.level+1); return;
-  }
+  if(S.scene === 'win' || S.scene === 'lose' || S.scene === 'pause') return;
   if(k === 'Escape'){ S.selected = null; return; }
   var n = parseInt(k, 10);
   if(n >= 1 && n <= CARD_ORDER.length){
@@ -2876,6 +2898,21 @@ function drawUI(c){
   c.fillStyle = '#4a3018';
   c.font = '500 14px "Songti SC",serif'; c.textAlign = 'center';
   c.fillText('点卡片选植物 · 右键取消 · 空格暂停', W/2, 714);
+  c.restore();
+
+  /* 目录按钮：鼠标点击返回主菜单 */
+  c.save();
+  var mb = PLAY_MENU_BTN, mbHover = inRect(S.setupMouse, mb);
+  c.fillStyle = 'rgba(74,52,30,.55)';
+  rr(c, mb.x-3, mb.y-3, mb.w+6, mb.h+6, 9); c.fill();
+  c.fillStyle = mbHover ? '#f4e8bc' : '#d8c58a';
+  rr(c, mb.x, mb.y, mb.w, mb.h, 7); c.fill();
+  c.strokeStyle = mbHover ? '#ffd94a' : '#584224';
+  c.lineWidth = mbHover ? 3 : 2.2;
+  rr(c, mb.x, mb.y, mb.w, mb.h, 7); c.stroke();
+  c.fillStyle = '#4a3018';
+  c.font = '700 17px "Songti SC",serif'; c.textAlign = 'center';
+  c.fillText('目录', mb.x + mb.w/2, mb.y + mb.h/2 + 1);
   c.restore();
 }
 
