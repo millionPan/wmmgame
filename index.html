@@ -503,12 +503,21 @@ var WORD_BANKS = [
 ];
 var WORD_PICK=[true,false,false,false,false,false,false];
 try { var savedPick=JSON.parse(localStorage.getItem('bcy_word_pick_v1')); if(Array.isArray(savedPick)&&savedPick.length===7&&savedPick.some(Boolean)) WORD_PICK=savedPick.map(Boolean); } catch(e){}
-var WORD_GAME={pool:[], current:null, next:12, feedback:'', feedbackUntil:0, correct:0, attempted:0};
+var WORD_CFG={okHold:2, gapOk:8, badHold:8, gapBad:8};
+function wNow(){return (window.performance&&window.performance.now)?window.performance.now():Date.now();}
+var WORD_GAME={pool:[], current:null, next:8, feedback:'', answer:'', kind:'', feedbackUntil:0, fbUntilMs:0, freezeUntilMs:0, correct:0, attempted:0, weight:{}};
 function selectedWords(){var out=[]; WORD_BANKS.forEach(function(b,i){if(WORD_PICK[i]) out=out.concat(b.words);});return out;}
-function wordReset(){WORD_GAME.pool=selectedWords();WORD_GAME.current=null;WORD_GAME.next=12;WORD_GAME.feedback='';WORD_GAME.feedbackUntil=0;WORD_GAME.correct=0;WORD_GAME.attempted=0;}
+function wordReset(){WORD_GAME.pool=selectedWords();WORD_GAME.current=null;WORD_GAME.next=8;WORD_GAME.feedback='';WORD_GAME.answer='';WORD_GAME.kind='';WORD_GAME.feedbackUntil=0;WORD_GAME.fbUntilMs=0;WORD_GAME.freezeUntilMs=0;WORD_GAME.correct=0;WORD_GAME.attempted=0;WORD_GAME.weight={};}
+function wordBump(w){if(!w)return;var k=String(w[0]);WORD_GAME.weight[k]=Math.min(12,(WORD_GAME.weight[k]||1)*3);}
+function wordClear(w){if(!w)return;var k=String(w[0]);if(WORD_GAME.weight[k])delete WORD_GAME.weight[k];}
 function wordQuestion(){
  var pool=WORD_GAME.pool;if(pool.length<3)return;
- var target=pool[Math.floor(Math.random()*pool.length)], opts=[target];
+ var wts=WORD_GAME.weight||{};
+ var hi=pool.filter(function(w){return (wts[w[0]]||1)>1;});
+ var src=(hi.length>=1&&Math.random()<0.85)?hi:pool;
+ var tw=0, i0;for(i0=0;i0<src.length;i0++)tw+=(wts[src[i0][0]]||1);
+ var rnd=Math.random()*tw, wacc=0, ti=src.length-1;for(i0=0;i0<src.length;i0++){wacc+=(wts[src[i0][0]]||1);if(rnd<wacc){ti=i0;break;}}
+ var target=src[ti], opts=[target];
  var others=pool.filter(function(w){return w[1]!==target[1];});
  for(var i=others.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),v=others[i];others[i]=others[j];others[j]=v;}
  opts.push(others[0],others[1]);
@@ -520,7 +529,7 @@ function wordQuestion(){
 }
 function wordUpdate(){
  if(!MODE.study)return;
- if(WORD_GAME.feedback && S.t>=WORD_GAME.feedbackUntil) WORD_GAME.feedback='';
+ if(WORD_GAME.feedback && wNow()>=WORD_GAME.fbUntilMs) WORD_GAME.feedback='';
  if(!WORD_GAME.current && !WORD_GAME.feedback && S.t>=WORD_GAME.next)wordQuestion();
 }
 function wordMenuRect(i){return {x:280+i*104,y:317,w:98,h:39};}
@@ -532,7 +541,7 @@ function drawWordMenu(c){
 }
 function drawWordGame(c){
  if(S.scene!=='play')return;
- if(WORD_GAME.feedback){c.save();c.fillStyle='rgba(32,63,26,.90)';rr(c,786,136,460,40,9);c.fill();c.fillStyle='#fff';c.textAlign='center';c.font='bold 16px sans-serif';c.fillText(WORD_GAME.feedback,1016,156);c.restore();return;}
+ if(WORD_GAME.feedback){c.save();c.textAlign='center';var bad=WORD_GAME.kind==='bad';var bw=600,bx=662,by=142,bh=bad?132:60;if(bx+bw>W-10)bw=W-10-bx;c.fillStyle=bad?'rgba(122,26,18,.96)':'rgba(32,63,26,.92)';rr(c,bx,by,bw,bh,12);c.fill();c.lineWidth=bad?3:2;c.strokeStyle=bad?'#ffd45e':'#9fce7a';c.stroke();var cx=bx+bw/2,mw=bw-36;if(bad){var f1=(WORD_GAME.feedback||'')+' · 游戏暂停中',s1=18;c.fillStyle='rgba(255,255,255,.85)';c.font='bold '+s1+'px sans-serif';while(c.measureText(f1).width>mw&&s1>12){s1--;c.font='bold '+s1+'px sans-serif';}c.fillText(f1,cx,by+38);var tag='正确答案：',ans=String(WORD_GAME.answer||''),sa=40,st=24;var avail=bw-112;c.font='bold '+sa+'px sans-serif';var wa=c.measureText(ans).width;c.font='bold '+st+'px sans-serif';var wt=c.measureText(tag).width,tot=wa+wt;if(tot>avail){var fac=avail/tot;sa=Math.max(22,Math.floor(sa*fac));st=Math.max(15,Math.floor(st*fac));c.font='bold '+sa+'px sans-serif';wa=c.measureText(ans).width;c.font='bold '+st+'px sans-serif';wt=c.measureText(tag).width;tot=wa+wt;}var areaTop=by+50,areaBot=by+bh-8,areaH=areaBot-areaTop,padH=Math.round(sa*0.22)+6,bh2=Math.min(Math.round(sa*0.9)+padH*2,areaH),btop=areaTop+(areaH-bh2)/2,bcy=btop+bh2/2,hw=Math.min(tot+70,bw-36);c.fillStyle='rgba(255,212,94,.16)';rr(c,cx-hw/2,btop,hw,bh2,10);c.fill();c.lineWidth=2;c.strokeStyle='rgba(255,212,94,.72)';c.stroke();c.textAlign='left';var base=bcy+2,x0=cx-tot/2;c.fillStyle='#ffd45e';c.font='bold '+st+'px sans-serif';c.fillText(tag,x0,base);c.fillStyle='#fff6c9';c.font='bold '+sa+'px sans-serif';c.fillText(ans,x0+wt,base);}else{var s0=24;c.fillStyle='#fff';c.font='bold '+s0+'px sans-serif';while(c.measureText(WORD_GAME.feedback).width>mw&&s0>14){s0--;c.font='bold '+s0+'px sans-serif';}c.fillText(WORD_GAME.feedback,cx,by+bh/2);}c.restore();return;}
  var q=WORD_GAME.current;if(!q)return;
  c.save(); c.fillStyle='rgba(42,54,27,.95)';rr(c,752,132,510,254,12);c.fill();c.strokeStyle='#d8c48b';c.lineWidth=2;c.stroke();
  c.textAlign='left';c.fillStyle='#fff1bf';c.font='bold 17px sans-serif';c.fillText((q.type===1?'听音选中文':q.type===2?'补全单词':'单词挑战')+' · 战斗已暂停',769,151);
@@ -544,12 +553,13 @@ function drawWordGame(c){
 function hitWordGame(p){
  var q=WORD_GAME.current;if(!q)return false;
  if(q.type===1&&p.x>=778&&p.x<=1112&&p.y>=163&&p.y<=202){try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new window.SpeechSynthesisUtterance(q.target[0]);u.lang='en-US';window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}else{q.audioUnavailable=true;}}catch(e){}return true;}
- if(p.x>=1190&&p.x<=1260&&p.y>=132&&p.y<=170){S.sun-=75;WORD_GAME.feedback='已跳过 · -75 阳光';WORD_GAME.feedbackUntil=S.t+3.5;WORD_GAME.current=null;WORD_GAME.next=S.t+18;return true;}
+ if(p.x>=1190&&p.x<=1260&&p.y>=132&&p.y<=170){var _sw=q.target;wordBump(_sw);S.sun-=100;WORD_GAME.kind='bad';WORD_GAME.feedback='已跳过  -100 阳光';WORD_GAME.answer=_sw?(_sw[0]+'（'+_sw[1]+'）'):'';var _nB=wNow();WORD_GAME.fbUntilMs=_nB+WORD_CFG.badHold*1000;WORD_GAME.freezeUntilMs=_nB+WORD_CFG.badHold*1000;WORD_GAME.current=null;WORD_GAME.next=S.t+WORD_CFG.gapBad;return true;}
  if(p.x>=752&&p.x<=1262&&p.y>=132&&p.y<=386){
   for(var i=0;i<3;i++){var x=772,y=212+i*56;if(p.x>=x&&p.x<=x+470&&p.y>=y&&p.y<=y+43){
-   var correct=q.options[i][0]===q.answer;WORD_GAME.attempted++;if(correct){WORD_GAME.correct++;S.sun+=50;}else{S.sun-=100;}
-   WORD_GAME.feedback=correct?'答对了！ +50 阳光':('正确答案：'+q.target[0]+' = '+q.target[1]+'（-100 阳光）');
-   WORD_GAME.feedbackUntil=S.t+3.5;WORD_GAME.current=null;WORD_GAME.next=S.t+18;return true;
+   var correct=q.options[i][0]===q.answer;WORD_GAME.attempted++;
+   if(correct){WORD_GAME.correct++;S.sun+=100;wordClear(q.target);WORD_GAME.kind='ok';WORD_GAME.feedback='答对了！  +100 阳光';WORD_GAME.answer='';var _okN=wNow();WORD_GAME.fbUntilMs=_okN+WORD_CFG.okHold*1000;WORD_GAME.current=null;WORD_GAME.next=S.t+WORD_CFG.okHold+WORD_CFG.gapOk;}
+   else{S.sun-=100;wordBump(q.target);WORD_GAME.kind='bad';WORD_GAME.feedback='答错了  -100 阳光';WORD_GAME.answer=q.target[0]+'（'+q.target[1]+'）';var _bdN=wNow();WORD_GAME.fbUntilMs=_bdN+WORD_CFG.badHold*1000;WORD_GAME.freezeUntilMs=_bdN+WORD_CFG.badHold*1000;WORD_GAME.current=null;WORD_GAME.next=S.t+WORD_CFG.gapBad;}
+   return true;
   }} return true;
  }return false;
 }
@@ -793,6 +803,8 @@ function tryPlace(type, col, row){
 function update(dt){
   // 题目显示期间冻结战斗时间，直到作答或跳过。
   if(WORD_GAME.current) return;
+  // 答错 / 跳过后的正确答案提示期间：整场战斗暂停（按真实时间计时）。
+  if(WORD_GAME.freezeUntilMs && wNow() < WORD_GAME.freezeUntilMs){ wordUpdate(); return; }
   S.t += dt;
   wordUpdate();
   if(WORD_GAME.current) return;
@@ -2240,6 +2252,7 @@ cv.addEventListener('mousedown', function(ev){
   if(S.scene === 'pause') return;
   if(S.scene === 'play' && inRect(p, PLAY_MENU_BTN)){ S.scene = 'menu'; return; }
   if(WORD_GAME.current){ hitWordGame(p); return; }
+  if(WORD_GAME.freezeUntilMs && wNow() < WORD_GAME.freezeUntilMs) return;
   for(var toolIndex=0;toolIndex<MODE.toolSelection.length;toolIndex++){var toolX=440+toolIndex*205;if(p.x>=toolX&&p.x<=toolX+190&&p.y>=665&&p.y<=696){useBattleTool(MODE.toolSelection[toolIndex]);return;}}
 
   // 收阳光
@@ -2295,7 +2308,7 @@ window.addEventListener('keydown', function(ev){
   if(S.scene === 'menu') return;
   if(S.scene === 'setup') return;
   if(WORD_GAME.current && S.scene === 'play'){
-    if(k === 'Escape'){ WORD_GAME.current=null; WORD_GAME.next=S.t+14; }
+    if(k === 'Escape'){ WORD_GAME.current=null; WORD_GAME.next=S.t+8; }
     if(k === ' ') ev.preventDefault();
     return;
   }
