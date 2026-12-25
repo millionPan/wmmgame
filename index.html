@@ -506,6 +506,36 @@ try { var savedPick=JSON.parse(localStorage.getItem('bcy_word_pick_v1')); if(Arr
 var WORD_CFG={okHold:2, gapOk:8, badHold:8, gapBad:8};
 function wNow(){return (window.performance&&window.performance.now)?window.performance.now():Date.now();}
 var WORD_GAME={pool:[], current:null, next:8, feedback:'', answer:'', kind:'', feedbackUntil:0, fbUntilMs:0, freezeUntilMs:0, correct:0, attempted:0, weight:{}};
+/* ---- 听音：稳定的语音合成封装（就绪检测 / cancel-speak 竞态 / 失败反馈） ---- */
+var TTS=(function(){
+ var supported=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
+ var voices=[],ready=false,lastErr='',tries=0;
+ function load(){ if(!supported)return; try{ var v=window.speechSynthesis.getVoices()||[]; if(v.length){ voices=v; ready=true; } }catch(e){} }
+ if(supported){
+  load();
+  try{ if(window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged',load); else window.speechSynthesis.onvoiceschanged=load; }catch(e){}
+  var timer=setInterval(function(){ load(); if(ready||++tries>20) clearInterval(timer); },300);
+  setTimeout(function(){ if(!ready&&supported){ try{ load(); }catch(e){} if(!ready) lastErr='novoice'; } },7000);
+ }
+ function pickVoice(){ if(!voices.length)return null; var i; for(i=0;i<voices.length;i++){ if(/^en[-_]US/i.test(voices[i].lang))return voices[i]; } for(i=0;i<voices.length;i++){ if(/^en/i.test(voices[i].lang))return voices[i]; } return null; }
+ function status(){ if(!supported)return 'unavailable'; if(lastErr)return 'error'; if(ready)return 'ok'; return 'loading'; }
+ function speak(text){
+  if(!supported){ lastErr='unsupported'; return; }
+  load();
+  var synth=window.speechSynthesis;
+  try{
+   synth.cancel();
+   var u=new window.SpeechSynthesisUtterance(String(text));
+   var v=pickVoice(); if(v){ u.voice=v; u.lang=v.lang; } else { u.lang='en-US'; }
+   u.rate=0.9; u.pitch=1; u.volume=1;
+   u.onstart=function(){ lastErr=''; ready=true; };
+   u.onerror=function(ev){ lastErr=(ev&&ev.error)||'error'; };
+   u.onend=function(){};
+   setTimeout(function(){ try{ synth.speak(u); }catch(e){ lastErr='speakfail'; } },0);
+  }catch(e){ lastErr='speakfail'; }
+ }
+ return { supported:supported, speak:speak, status:status };
+})();
 function selectedWords(){var out=[]; WORD_BANKS.forEach(function(b,i){if(WORD_PICK[i]) out=out.concat(b.words);});return out;}
 function wordReset(){WORD_GAME.pool=selectedWords();WORD_GAME.current=null;WORD_GAME.next=8;WORD_GAME.feedback='';WORD_GAME.answer='';WORD_GAME.kind='';WORD_GAME.feedbackUntil=0;WORD_GAME.fbUntilMs=0;WORD_GAME.freezeUntilMs=0;WORD_GAME.correct=0;WORD_GAME.attempted=0;WORD_GAME.weight={};}
 function wordBump(w){if(!w)return;var k=String(w[0]);WORD_GAME.weight[k]=Math.min(12,(WORD_GAME.weight[k]||1)*3);}
@@ -545,14 +575,14 @@ function drawWordGame(c){
  var q=WORD_GAME.current;if(!q)return;
  c.save(); c.fillStyle='rgba(42,54,27,.95)';rr(c,752,132,510,254,12);c.fill();c.strokeStyle='#d8c48b';c.lineWidth=2;c.stroke();
  c.textAlign='left';c.fillStyle='#fff1bf';c.font='bold 17px sans-serif';c.fillText((q.type===1?'听音选中文':q.type===2?'补全单词':'单词挑战')+' · 战斗已暂停',769,151);
- c.fillStyle='#fff';c.font='bold 27px sans-serif';c.fillText(q.type===1?(q.audioUnavailable?'语音不可用，请跳过':'▶ 点击这里听单词'):q.type===2?(q.display+'  '+q.target[1]):q.display,769,181);
+ var st=(typeof TTS!=='undefined'&&TTS.status)?TTS.status():'unavailable';var listenTxt=q.type===1?(st==='ok'?'▶ 点击这里听单词':st==='loading'?'▶ 点击这里听单词（语音加载中）':'语音不可用，请跳过'):q.type===2?(q.display+'  '+q.target[1]):q.display;var ls=27;c.fillStyle='#fff';c.font='bold '+ls+'px sans-serif';while(c.measureText(listenTxt).width>450&&ls>15){ls--;c.font='bold '+ls+'px sans-serif';}c.fillText(listenTxt,769,181);q.listenRect={x:769,y:163,w:Math.round(c.measureText(listenTxt).width),h:39};
  c.textAlign='right';c.fillStyle='#e4dbbd';c.font='14px sans-serif';c.fillText('跳过 ×',1245,151);
  q.options.forEach(function(o,i){var x=772,y=212+i*56; c.fillStyle='#f6edce';rr(c,x,y,470,43,7);c.fill();c.fillStyle='#403821';c.textAlign='center';c.font='bold 17px sans-serif';c.fillText(o[1],x+235,y+22);});
  c.restore();
 }
 function hitWordGame(p){
  var q=WORD_GAME.current;if(!q)return false;
- if(q.type===1&&p.x>=778&&p.x<=1112&&p.y>=163&&p.y<=202){try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new window.SpeechSynthesisUtterance(q.target[0]);u.lang='en-US';window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}else{q.audioUnavailable=true;}}catch(e){}return true;}
+ if(q.type===1){var lr=q.listenRect||{x:769,y:163,w:340,h:39};if(p.x>=lr.x-8&&p.x<=lr.x+lr.w+8&&p.y>=lr.y&&p.y<=lr.y+lr.h){TTS.speak(q.target[0]);return true;}}
  if(p.x>=1190&&p.x<=1260&&p.y>=132&&p.y<=170){var _sw=q.target;wordBump(_sw);S.sun-=100;WORD_GAME.kind='bad';WORD_GAME.feedback='已跳过  -100 阳光';WORD_GAME.answer=_sw?(_sw[0]+'（'+_sw[1]+'）'):'';var _nB=wNow();WORD_GAME.fbUntilMs=_nB+WORD_CFG.badHold*1000;WORD_GAME.freezeUntilMs=_nB+WORD_CFG.badHold*1000;WORD_GAME.current=null;WORD_GAME.next=S.t+WORD_CFG.gapBad;return true;}
  if(p.x>=752&&p.x<=1262&&p.y>=132&&p.y<=386){
   for(var i=0;i<3;i++){var x=772,y=212+i*56;if(p.x>=x&&p.x<=x+470&&p.y>=y&&p.y<=y+43){
@@ -609,22 +639,26 @@ function setupClick(p){if(p.x>=1050&&p.x<=1230&&p.y>=640&&p.y<=680){S.scene='men
  if(p.x>=500&&p.x<=780&&p.y>=545&&p.y<=600&&MODE.selection.length>0&&(!MODE.water||MODE.selection.indexOf('lily')>=0)){CARD_ORDER=MODE.selection.slice();resetLevel(0);}}
 function queueEndlessWave(){
  MODE.wave++;
- // 单波数量随波数持续增长，极高波数设置安全上限以避免无限分配内存。
- var wave=MODE.wave,n=Math.min(10000,3+2*(wave-1));
+ var wave=MODE.wave;
+ // 与通关模式同量级的每波数量，再上下随机浮动 => 每波数量不固定
+ var base=1+Math.floor(wave*0.45);
+ var n=Math.max(1,Math.min(12,Math.round(base*(0.7+Math.random()*0.8))));
  var pool=['youhun'];
  if(wave>=3)pool.push('jixing');if(wave>=4)pool.push('chenggg');
  if(wave>=5)pool.push('tiejia');if(wave>=7)pool.push('rage');
  if(wave>=9)pool.push('iceguard');if(wave>=12)pool.push('balloon');if(wave>=18)pool.push('summoner');
- var hpMult=Math.min(4.5,1+(wave-1)*.085),dpsMult=Math.min(2.5,1+(wave-1)*.04),speedMult=Math.min(1.5,1+(wave-1)*.015);
- var start=S.t+(wave===1?20:1.5),gap=Math.max(.45,1.35-wave*.03),offset=Math.floor(Math.random()*pool.length);
- S.events=[];S.evIdx=0;
+ // 与通关模式一致：僵尸一律按基础面板登场，不做逐波血量/伤害/速度成长倍率
+ var start=S.t+(wave===1?20:1),offset=Math.floor(Math.random()*pool.length);
+ S.events=[];S.evIdx=0;var tCur=start;
  for(var i=0;i<n;i++){
    var type=pool[(i+offset)%pool.length];
    if(wave>=15&&wave%5===0&&i===n-2)type=wave>=25?'rageking':'shieldboss';
    if(wave%10===0&&i===n-1)type=wave>=30?'rageking':wave>=20?'shieldboss':'shiwang';
-   S.events.push({t:start+i*gap,row:Math.floor(Math.random()*ROWS),type:type,hpMult:hpMult,dpsMult:dpsMult,speedMult:speedMult});
+   S.events.push({t:tCur,row:Math.floor(Math.random()*ROWS),type:type});
+   tCur+=1.7*(0.75+Math.random()*0.5);   // 波内间隔约 1.28~2.13 秒，逐只随机浮动
  }
- S.totalSpawn=S.events.length;MODE.nextWaveAt=S.events[S.events.length-1].t+1.5;
+ S.totalSpawn=S.events.length;
+ MODE.nextWaveAt=S.events[S.events.length-1].t+12+Math.min(6,wave*0.6)+Math.random()*2;  // 波间喘息 12~20 秒
  if(wave>1&&wave%5===1){S.sun+=100;MODE.rewardUntil=S.t+5;}
 }
 function drawWater(c){if(!MODE.water)return;c.save();for(var row=0;row<ROWS;row++){if(!waterRow(row))continue;var y=BY+row*CH;var g=c.createLinearGradient(0,y,0,y+CH);g.addColorStop(0,'rgba(40,147,190,.88)');g.addColorStop(1,'rgba(36,108,164,.92)');c.fillStyle=g;c.fillRect(BX,y,COLS*CW,CH);c.strokeStyle='rgba(204,242,255,.23)';c.lineWidth=2;for(var x=BX+20;x<LAWN_X1;x+=80){c.beginPath();c.arc(x,y+35+Math.sin(S.t+x)*5,15,0.2,2.6);c.stroke();}}c.restore();}
